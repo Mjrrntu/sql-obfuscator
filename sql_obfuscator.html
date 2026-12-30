@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<!-- SPDX-License-Identifier: MIT -->
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XEQizH57s65Ybt31n0Pms2SCzwwBoL1Dtz3Pc/7eGXc='; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="author" content="Mikko Suominen">
+<title>SQL Obfuscator</title>
+<style>
+:root{
+ color-scheme:light;--bg:#f3f5fa;--panel:#fff;--quiet:#f8f9fd;--ink:#17213a;--sub:#57647b;
+ --dim:#818da4;--line:#dce1ed;--soft:#e9ecf4;--violet:#5343cf;--tint:#efedff;
+ --green:#08775e;--mint:#e4f7f0;--warn:#97551b;--shadow:0 2px 4px #17204b06,0 6px 15px #17204b03;
+ --mono:"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+ font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media(prefers-color-scheme:dark){
+ :root{color-scheme:dark;--bg:#11141e;--panel:#1b202e;--quiet:#181d29;--ink:#f0f3ff;--sub:#b1bbd1;
+ --dim:#93a0ba;--line:#353d53;--soft:#2c3448;--violet:#b4aaff;--tint:#322e55;--green:#73dbc0;--mint:#193c38;--warn:#f9c489}
+}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}
+body{background:var(--bg);color:var(--ink)}
+.wrap{width:min(94%,1880px);margin:auto}
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+nav,.brand,.controls,button,.title,.meta,.state,.note,footer,.dlghead,.local{display:flex;align-items:center}
+nav,footer,.meta,.title,.dlghead{justify-content:space-between}
+nav{min-height:77px;gap:12px;flex-wrap:wrap;padding:14px 0}
+.brand{gap:12px}
+h1{font-size:21px;letter-spacing:-.8px;font-weight:720}
+.logo{width:41px;height:41px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#786bff,#4733bf);color:white;box-shadow:0 3px 6px #4c35bc26}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.logo svg{width:29px;height:29px;stroke-width:1.5}
+.local{color:var(--green);font-size:12px;gap:6px;margin-left:6px;background:var(--mint);padding:5px 10px;border-radius:20px;font-weight:600}
+.local svg{width:14px;height:14px}
+.controls{gap:8px}
+button{color:var(--sub);cursor:pointer;background:transparent;border:1px solid transparent;border-radius:8px;padding:8px 12px;justify-content:center;gap:8px;font:600 13px/18px system-ui;white-space:nowrap;transition:background .12s}
+button:hover:enabled{color:var(--violet);background:var(--tint)}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+button:active:enabled{transform:translateY(1px)}
+button:disabled{cursor:default;opacity:.5}
+.border{border-color:var(--line);background:var(--panel)}
+.danger:hover:enabled{color:#c1374b;background:#ffeff0}
+.primary{color:white;background:#5946d7;box-shadow:0 2px 4px #3e33971c;padding:8px 16px}
+.primary:hover:enabled{color:white;background:#4732c3}
+.copy{color:var(--violet);background:var(--tint)}
+.copy:hover:enabled{border-color:var(--violet)}
+main{padding-top:clamp(16px,2.7vh,32px)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+section{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+section:focus-within{border-color:var(--violet);box-shadow:0 0 0 2px var(--tint)}
+.title{padding:13px 18px;gap:8px;border-bottom:1px solid var(--soft)}
+h2{display:flex;align-items:center;gap:10px;font-size:16px;letter-spacing:-.35px;font-weight:650}
+h2 svg{color:var(--violet);width:20px;height:20px}
+.editor{display:flex;min-width:0;height:clamp(180px,calc((100vh - 416px)/2),800px);height:clamp(180px,calc((100dvh - 416px)/2),800px);padding:15px 0 8px;position:relative;flex:1 0 auto}
+.lines,textarea{font:14px/23px var(--mono);white-space:pre;tab-size:4;padding:0;border:none;margin:0}
+.lines{color:var(--dim);flex:none;user-select:none;min-width:44px;text-align:right;padding:0 12px;overflow:hidden;border-right:1px solid var(--soft);font-size:12px}
+textarea{display:block;color:var(--ink);background:transparent;flex:1;min-width:0;width:100%;height:100%;resize:none;padding:0 14px;caret-color:var(--violet);scrollbar-width:thin}
+textarea:focus-visible{outline:none}
+textarea::placeholder{color:var(--dim);white-space:pre-wrap;opacity:1}
+.meta{border-top:1px solid var(--soft);background:var(--quiet);padding:8px 18px;gap:8px;min-height:37px;font-size:12px;color:var(--sub);flex-wrap:wrap}
+.state{gap:5px}
+.state.ok{color:var(--green)}
+.state.warn{color:var(--warn)}
+.stats{font-variant-numeric:tabular-nums;white-space:nowrap}
+kbd{font:11.5px var(--mono);color:var(--sub)}
+footer{gap:16px;padding:18px 0;flex-wrap:wrap;color:var(--sub);font-size:12.5px}
+.note{gap:8px}
+.note svg{color:var(--violet)}
+.license-link{color:var(--violet);text-decoration:underline;text-underline-offset:3px;padding:3px 0;font-size:12.5px}#license{width:min(92vw,680px);max-height:88vh;overflow:auto}#license p{font-size:14px;line-height:1.55}.credit{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 18px}.credit strong{color:var(--ink);font-weight:600;white-space:nowrap}
+.motto{font:12px var(--mono);white-space:nowrap}
+.motto b{color:var(--violet)}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:17px;box-shadow:0 20px 70px #08082833;padding:24px;width:min(92vw,535px)}
+dialog::backdrop{background:#12162d77}
+dialog p,dialog li{color:var(--sub);margin-top:12px}
+dialog h2{font-size:19px}
+dialog ol{padding-left:22px}
+dialog strong{color:var(--ink)}
+dialog .controls{justify-content:flex-end;margin-top:22px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:11px 18px;border-radius:10px;box-shadow:var(--shadow);width:max-content;max-width:92vw;font-size:13px;z-index:3}
+#toast:empty{display:none}
+@media(max-width:950px){
+ .wrap{width:96%}.grid{gap:12px}.title{padding:12px}.meta{padding:8px 12px}h2{font-size:15px;gap:7px}.controls{gap:3px}
+ .local{margin:0}.lines{min-width:33px;padding:0 8px}.state{font-size:11.5px}
+}
+@media(max-width:780px){
+ .wrap{width:93%}.grid{grid-template-columns:minmax(0,1fr)}.editor{height:210px}
+ nav{justify-content:center;gap:10px}.brand,.controls{justify-content:center;flex-wrap:wrap}
+ .title button,.controls button{padding:7px 10px;font-size:12px;gap:6px}
+ .meta kbd{display:none}footer{justify-content:center}.note{align-items:flex-start}
+}
+@media(max-width:390px){.brand{gap:7px}h1{font-size:18px}.title h2 svg,.controls button svg{display:none}.local{padding:4px 6px}.meta{font-size:11px}}
+</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="db" viewBox="0 0 24 24"><ellipse cx="10" cy="5.5" rx="7" ry="3"/><path d="M3 5.5v12c0 1.6 3.2 3 7 3M17 5.5V9M3 11.5c0 1.6 3.2 3 7 3"/><rect x="13" y="14" width="9" height="7" rx="1.7"/><path d="M15 14v-1a2.5 2.5 0 0 1 5 0v1"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5v6c0 5 4 9 8.5 11 4.5-2 8.5-6 8.5-11V5Z M8.5 11.5l2.5 2.6 4.7-5"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15m-9 4v7m4-7v7"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 3v.2"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z"/></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15 5V4a2 2 0 0 0-2-2H5a3 3 0 0 0-3 3v8a2 2 0 0 0 2 2h1"/></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M6 3h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H9l-6 3V6a3 3 0 0 1 3-3ZM8 9h8m-8 5h5"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7l-5-5v5h5M8.5 14l2.5 2.5 4.5-5"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.4"/></symbol>
+</svg>
+<header><nav class="wrap" aria-label="Työkalut">
+<div class="brand"><div class="logo"><svg aria-hidden="true"><use href="#db"/></svg></div><h1>SQL Obfuscator</h1>
+<span class="local"><svg aria-hidden="true"><use href="#shield"/></svg>Vain paikallisesti</span></div>
+<div class="controls">
+<button id="example"><svg aria-hidden="true"><use href="#play"/></svg>Kokeile esimerkkiä</button>
+<button id="helpBtn"><svg aria-hidden="true"><use href="#help"/></svg>Ohje</button>
+<button id="clear" class="border danger"><svg aria-hidden="true"><use href="#trash"/></svg>Tyhjennä kaikki</button>
+</div></nav></header>
+<main class="wrap">
+<noscript>Työkalu vaatii JavaScriptin. Avaa tallennettu HTML-tiedosto selaimessa.</noscript>
+<div class="grid">
+<section aria-labelledby="srcLabel">
+<div class="title"><h2 id="srcLabel"><svg aria-hidden="true"><use href="#code"/></svg><label for="src">Alkuperäinen SQL</label></h2>
+<button id="mask" class="primary">Obfuskoi<svg aria-hidden="true"><use href="#arrow"/></svg></button></div>
+<div class="editor"><div class="lines" aria-hidden="true">1</div>
+<textarea id="src"  wrap="off" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Liitä alkuperäinen SQL tähän…"></textarea></div>
+<div class="meta"><span class="stats" id="srcStats">0 riviä · 0 merkkiä</span>
+<span class="state" id="srcState" aria-live="polite"><kbd>Ctrl + Enter</kbd></span></div></section>
+<section aria-labelledby="outLabel">
+<div class="title"><h2 id="outLabel"><svg aria-hidden="true"><use href="#shield"/></svg><label for="out">Obfuskoitu SQL</label></h2>
+<button id="copyOut" class="copy" aria-label="Kopioi obfuskoitu sql" disabled><svg aria-hidden="true"><use href="#copy"/></svg>Kopioi</button></div>
+<div class="editor"><div class="lines" aria-hidden="true">1</div>
+<textarea id="out" readonly wrap="off" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Obfuskoitu SQL näkyy tässä."></textarea></div>
+<div class="meta"><span class="stats" id="outStats">0 riviä · 0 merkkiä</span>
+<span class="state" id="outState" aria-live="polite">Ei vielä nimikarttaa</span></div></section>
+<section aria-labelledby="replyLabel">
+<div class="title"><h2 id="replyLabel"><svg aria-hidden="true"><use href="#chat"/></svg><label for="reply">Obfuskoitu AI-palaute</label></h2>
+<button id="restore" class="primary">Palauta<svg aria-hidden="true"><use href="#arrow"/></svg></button></div>
+<div class="editor"><div class="lines" aria-hidden="true">1</div>
+<textarea id="reply"  wrap="off" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Liitä AI:n vastaus tähän…"></textarea></div>
+<div class="meta"><span class="stats" id="replyStats">0 riviä · 0 merkkiä</span>
+<span class="state" id="replyState" aria-live="polite"><kbd>Ctrl + Enter</kbd></span></div></section>
+<section aria-labelledby="resultLabel">
+<div class="title"><h2 id="resultLabel"><svg aria-hidden="true"><use href="#file"/></svg><label for="result">Palautettu SQL</label></h2>
+<button id="copyResult" class="copy" aria-label="Kopioi palautettu sql" disabled><svg aria-hidden="true"><use href="#copy"/></svg>Kopioi</button></div>
+<div class="editor"><div class="lines" aria-hidden="true">1</div>
+<textarea id="result" readonly wrap="off" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Vastaus alkuperäisillä nimillä näkyy tässä."></textarea></div>
+<div class="meta"><span class="stats" id="resultStats">0 riviä · 0 merkkiä</span>
+<span class="state" id="resultState" aria-live="polite">Odottaa palautusta</span></div></section>
+</div>
+<footer><span class="note"><svg aria-hidden="true"><use href="#info"/></svg>Tarkista tulos ennen jakamista. Numerot, SQL-rakenne ja osa sanoista voivat jäädä näkyviin.</span><span class="credit"><strong>© 2026 Mikko Suominen</strong><button class="license-link" id="licenseBtn" aria-haspopup="dialog">MIT-lisenssi</button><span class="motto">Trust is good. <b>diff</b> is better.</span></span></footer>
+</main>
+<dialog id="license" aria-labelledby="licTitle">
+<div class="dlghead"><h2 id="licTitle" lang="en">MIT License</h2><form method="dialog"><button class="border">Sulje</button></form></div>
+<div lang="en">
+<p><strong>Copyright (c) 2026 Mikko Suominen</strong></p>
+<p>Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:</p>
+<p>The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.</p>
+<p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</p>
+</div>
+</dialog>
+<dialog id="guide" aria-labelledby="guidetitle">
+<div class="dlghead"><h2 id="guidetitle">SQL:n obfuskointi ja palautus</h2><form method="dialog"><button class="border">Sulje</button></form></div>
+<ol>
+<li>Liitä SQL vasempaan yläkenttään ja valitse <strong>Obfuskoi</strong>. Tarkista tulos ennen kopiointia. Kummassakin syötekentässä toimii myös <strong>Ctrl + Enter</strong>.</li>
+<li>Pidä tämä välilehti auki. Liitä AI:n vastaus vasempaan alakenttään ja valitse <strong>Palauta</strong>. Uudet nimet ja AI:n tekemät muutokset säilyvät. Vertaile lopputulosta alkuperäiseen ennen ajoa.</li>
+<li>Voit käsitellä useita samaan työhön kuuluvia skriptejä. Täsmälleen samalla tavalla kirjoitetut nimet saavat saman vastineen. Palautus tunnistaa peitenimen myös silloin, kun AI on muuttanut sen kirjainkokoa. Aloita erillinen työ painamalla <strong>Tyhjennä kaikki</strong>.</li>
+</ol>
+<p><strong>Nimikartta säilyy vain tämän sivun muistissa.</strong> Sivun päivitys, sulkeminen tai tyhjennys hävittää kartan. Tyhjennys ei poista leikepöydän sisältöä. Sivu ei tee verkkopyyntöjä eikä suorita SQL:ää.</p>
+<p><strong>Rajaukset.</strong> Sanat korvataan myös kommenteissa ja merkkijonoissa. Avainsanalistojen sanat, numerot ja välimerkit voivat paljastaa tietoja. Tarkistus varmistaa vain alkuperäisen tekstin palautuvuuden. Tarkista erityisesti salaisuudet, tunnukset ja arvot itse.</p>
+<p id="keyInfo"></p>
+</dialog>
+<dialog id="confirm" aria-labelledby="question">
+<h2 id="question">Tyhjennetäänkö kaikki kentät?</h2>
+<p>Myös nimikartta poistuu. Aiemmin obfuskoitujen nimien palautus ei sen jälkeen onnistu.</p>
+<div class="controls"><button id="cancel" class="border" autofocus>Peruuta</button><button id="erase" class="primary">Tyhjennä kaikki</button></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+(() => {
+// The supplied sql_reserved_words_set_1.py and sql_reserved_words_set_2.py.
+const set1 = ["ABS", "ABSENT", "ACOS", "ALL", "ALLOCATE", "ALTER", "AND", "ANY", "ANY_VALUE", "ARE", "ARRAY",
+"ARRAY_AGG", "ARRAY_MAX_CARDINALITY", "AS", "ASENSITIVE", "ASIN", "ASYMMETRIC", "AT", "ATAN",
+"ATOMIC", "AUTHORIZATION", "AVG", "BEGIN", "BEGIN_FRAME", "BEGIN_PARTITION", "BETWEEN", "BIGINT",
+"BINARY", "BLOB", "BOOLEAN", "BOTH", "BTRIM", "BY", "CALL", "CALLED", "CARDINALITY", "CASCADED",
+"CASE", "CAST", "CEIL", "CEILING", "CHAR", "CHARACTER", "CHARACTER_LENGTH", "CHAR_LENGTH", "CHECK",
+"CLASSIFIER", "CLOB", "CLOSE", "COALESCE", "COLLATE", "COLLECT", "COLUMN", "COMMIT", "CONDITION",
+"CONNECT", "CONSTRAINT", "CONTAINS", "CONVERT", "COPY", "CORR", "CORRESPONDING", "COS", "COSH",
+"COUNT", "COVAR_POP", "COVAR_SAMP", "CREATE", "CROSS", "CUBE", "CUME_DIST", "CURRENT",
+"CURRENT_CATALOG", "CURRENT_DATE", "CURRENT_DEFAULT_TRANSFORM_GROUP", "CURRENT_PATH", "CURRENT_ROLE",
+"CURRENT_ROW", "CURRENT_SCHEMA", "CURRENT_TIME", "CURRENT_TIMESTAMP", "CURRENT_USER", "CURSOR",
+"CYCLE", "DATE", "DAY", "DEALLOCATE", "DEC", "DECFLOAT", "DECIMAL", "DECLARE", "DEFAULT", "DEFINE",
+"DELETE", "DENSE_RANK", "DEREF", "DESCRIBE", "DETERMINISTIC", "DISCONNECT", "DISTINCT", "DO",
+"DOUBLE", "DROP", "DYNAMIC", "EACH", "ELEMENT", "ELSE", "ELSEIF", "EMPTY", "END", "END-EXEC",
+"END_FRAME", "END_PARTITION", "EQUALS", "ESCAPE", "EVERY", "EXCEPT", "EXEC", "EXECUTE", "EXISTS",
+"EXP", "EXTERNAL", "EXTRACT", "FALSE", "FETCH", "FILTER", "FIRST_VALUE", "FLOAT", "FLOOR", "FOR",
+"FOREIGN", "FRAME_ROW", "FREE", "FROM", "FULL", "FUNCTION", "FUSION", "GET", "GLOBAL", "GRANT",
+"GREATEST", "GROUP", "GROUPING", "GROUPS", "HANDLER", "HAVING", "HOLD", "HOUR", "IDENTITY", "IF",
+"IN", "INDICATOR", "INITIAL", "INNER", "INOUT", "INSENSITIVE", "INSERT", "INT", "INTEGER",
+"INTERSECT", "INTERSECTION", "INTERVAL", "INTO", "IS", "ITERATE", "JOIN", "JSON", "JSON_ARRAY",
+"JSON_ARRAYAGG", "JSON_EXISTS", "JSON_OBJECT", "JSON_OBJECTAGG", "JSON_QUERY", "JSON_SCALAR",
+"JSON_SERIALIZE", "JSON_TABLE", "JSON_TABLE_PRIMITIVE", "JSON_VALUE", "LAG", "LANGUAGE", "LARGE",
+"LAST_VALUE", "LATERAL", "LEAD", "LEADING", "LEAST", "LEAVE", "LEFT", "LIKE", "LIKE_REGEX", "LISTAGG",
+"LN", "LOCAL", "LOCALTIME", "LOCALTIMESTAMP", "LOG", "LOG10", "LOOP", "LOWER", "LPAD", "LTRIM",
+"MATCH", "MATCHED", "MATCHES", "MATCH_NUMBER", "MATCH_RECOGNIZE", "MAX", "MEMBER", "MERGE", "METHOD",
+"MIN", "MINUTE", "MOD", "MODIFIES", "MODULE", "MONTH", "MULTISET", "NATIONAL", "NATURAL", "NCHAR",
+"NCLOB", "NEW", "NO", "NONE", "NORMALIZE", "NOT", "NTH_VALUE", "NTILE", "NULL", "NULLIF", "NUMERIC",
+"OCCURRENCES_REGEX", "OCTET_LENGTH", "OF", "OFFSET", "OLD", "OMIT", "ON", "ONE", "ONLY", "OPEN", "OR",
+"ORDER", "OUT", "OUTER", "OVER", "OVERLAPS", "OVERLAY", "PARAMETER", "PARTITION", "PATTERN", "PER",
+"PERCENT", "PERCENTILE_CONT", "PERCENTILE_DISC", "PERCENT_RANK", "PERIOD", "PORTION", "POSITION",
+"POSITION_REGEX", "POWER", "PRECEDES", "PRECISION", "PREPARE", "PRIMARY", "PROCEDURE", "PTF", "RANGE",
+"RANK", "READS", "REAL", "RECURSIVE", "REF", "REFERENCES", "REFERENCING", "REGR_AVGX", "REGR_AVGY",
+"REGR_COUNT", "REGR_INTERCEPT", "REGR_R2", "REGR_SLOPE", "REGR_SXX", "REGR_SXY", "REGR_SYY",
+"RELEASE", "REPEAT", "RESIGNAL", "RESULT", "RETURN", "RETURNS", "REVOKE", "RIGHT", "ROLLBACK",
+"ROLLUP", "ROW", "ROWS", "ROW_NUMBER", "RPAD", "RTRIM", "RUNNING", "SAVEPOINT", "SCOPE", "SCROLL",
+"SEARCH", "SECOND", "SEEK", "SELECT", "SENSITIVE", "SESSION_USER", "SET", "SHOW", "SIGNAL", "SIMILAR",
+"SIN", "SINH", "SKIP", "SMALLINT", "SOME", "SPECIFIC", "SPECIFICTYPE", "SQL", "SQLEXCEPTION",
+"SQLSTATE", "SQLWARNING", "SQRT", "START", "STATIC", "STDDEV_POP", "STDDEV_SAMP", "SUBMULTISET",
+"SUBSET", "SUBSTRING", "SUBSTRING_REGEX", "SUCCEEDS", "SUM", "SYMMETRIC", "SYSTEM", "SYSTEM_TIME",
+"SYSTEM_USER", "TABLE", "TABLESAMPLE", "TAN", "TANH", "THEN", "TIME", "TIMESTAMP", "TIMEZONE_HOUR",
+"TIMEZONE_MINUTE", "TO", "TRAILING", "TRANSLATE", "TRANSLATE_REGEX", "TRANSLATION", "TREAT",
+"TRIGGER", "TRIM", "TRIM_ARRAY", "TRUE", "TRUNCATE", "UESCAPE", "UNION", "UNIQUE", "UNKNOWN",
+"UNNEST", "UNTIL", "UPDATE", "UPPER", "USER", "USING", "VALUE", "VALUES", "VALUE_OF", "VARBINARY",
+"VARCHAR", "VARYING", "VAR_POP", "VAR_SAMP", "VERSIONING", "WHEN", "WHENEVER", "WHERE", "WHILE",
+"WIDTH_BUCKET", "WINDOW", "WITH", "WITHIN", "WITHOUT", "YEAR"];
+const set2 = ["/", "@", "@@", "ABORT", "ABSOLUTE", "ACCEPT", "ACCESS", "ACTION", "ADD", "ADMIN", "AFTER",
+"AGGREGATE", "ALL", "ALSO", "ALTER", "ALWAYS", "ANALYSE", "ANALYZE", "AND", "ANY", "APPEND", "ARCHIVE LOG", "ARRAY", "AS", "ASC", "ASSERT", "ASSERTION", "ASSIGN", "ASSIGNMENT", "ASYMMETRIC", "AT",
+"ATTACH", "ATTRIBUTE", "AUDIT", "AUTHID", "AUTHORIZATION", "BACKUP", "BACKWARD", "BEFORE", "BEGIN",
+"BETWEEN", "BIGINT", "BINARY", "BINARY_INTEGER", "BIT", "BODY", "BOOLEAN", "BOTH", "BREAK", "BTITLE",
+"BY", "CACHE", "CALL", "CALLED", "CASCADE", "CASCADED", "CASE", "CAST", "CATALOG", "CHAIN", "CHAR",
+"CHARACTER", "CHARACTERISTICS", "CHECK", "CHECKPOINT", "CLASS", "CLEAR", "CLOSE", "CLUSTER",
+"COALESCE", "COLLATE", "COLLATION", "COLLECT", "COLUMN", "COLUMNS", "COMMENT", "COMMENTS", "COMMIT",
+"COMMITTED", "COMPRESS", "COMPUTE", "CONCURRENTLY", "CONFIGURATION", "CONFLICT", "CONNECT",
+"CONNECTION", "CONSTANT", "CONSTRAINT", "CONSTRAINTS", "CONTENT", "CONTINUE", "CONVERSION", "COPY",
+"COST", "CREATE", "CROSS", "CSV", "CUBE", "CURRENT", "CURRENT_CATALOG", "CURRENT_DATE",
+"CURRENT_ROLE", "CURRENT_SCHEMA", "CURRENT_TIME", "CURRENT_TIMESTAMP", "CURRENT_USER", "CURSOR",
+"CYCLE", "DATA", "DATABASE", "DATE", "DAY", "DBMS_OUTPUT", "DEALLOCATE", "DECIMAL", "DECLARE",
+"DEFAULT", "DEFAULTS", "DEFERRABLE", "DEFERRED", "DEFINE", "DEL", "DELETE", "DELIMITER", "DELIMITERS",
+"DEPENDS", "DESC", "DESCRIBE", "DETACH", "DICTIONARY", "DIRECTORY", "DISABLE", "DISCARD",
+"DISCONNECT", "DISTINCT", "DO", "DOCUMENT", "DOMAIN", "DOUBLE", "DROP", "EACH", "EDIT", "EDITIONABLE",
+"ELSE", "ELSIF", "EMPTY_BLOB", "EMPTY_CLOB", "ENABLE", "ENCODING", "ENCRYPTED", "END", "ENUM",
+"ERROR", "ERRORS", "ESCAPE", "EVENT", "EXCEPT", "EXCEPTION", "EXCEPTION_INIT", "EXCLUDE", "EXCLUDING",
+"EXCLUSIVE", "EXEC", "EXECUTE", "EXISTS", "EXIT", "EXPLAIN", "EXTENSION", "EXTERNAL", "EXTRACT",
+"FAILED", "FALSE", "FAMILY", "FEEDBACK", "FETCH", "FILE", "FILTER", "FIRST", "FLOAT", "FOLLOWING",
+"FOR", "FORCE", "FOREIGN", "FORWARD", "FREEZE", "FROM", "FULL", "FUNCTION", "FUNCTIONS", "GENERATED",
+"GET", "GLOBAL", "GOTO", "GRANT", "GRANTED", "GREATEST", "GROUP", "GROUPING", "HANDLER", "HAVING",
+"HEADER", "HELP", "HOLD", "HOST", "HOUR", "IDENTIFIED", "IDENTITY", "IF", "ILIKE", "IMMEDIATE",
+"IMMUTABLE", "IMPLICIT", "IMPORT", "IN", "INCLUDE", "INCLUDING", "INCREMENT", "INDEX", "INDEXES",
+"INHERIT", "INHERITS", "INIT", "INITIAL", "INITIALLY", "INLINE", "INNER", "INOUT", "INPUT",
+"INSENSITIVE", "INSERT", "INSTEAD", "INT", "INTEGER", "INTERSECT", "INTERVAL", "INTO", "INVOKER",
+"IS", "ISNULL", "ISOLATION", "JOIN", "KEY", "LABEL", "LANGUAGE", "LARGE", "LAST", "LATERAL",
+"LEADING", "LEAKPROOF", "LEAST", "LEFT", "LEVEL", "LIKE", "LIMIT", "LINES", "LINK", "LIST", "LISTEN",
+"LOAD", "LOCAL", "LOCALTIME", "LOCALTIMESTAMP", "LOCATION", "LOCK", "LOCKED", "LOGGED", "LONG",
+"LOOP", "MAPPING", "MATCH", "MATERIALIZED", "MAX", "MAXEXTENTS", "MAXVALUE", "MERGE", "METHOD", "MIN",
+"MINUS", "MINUTE", "MINVALUE", "MLSLABEL", "MOD", "MODE", "MODIFY", "MONTH", "MOVE", "NAME", "NAMES",
+"NATIONAL", "NATURAL", "NATURALN", "NCHAR", "NEW", "NEXT", "NEXTVAL", "NO", "NOAUDIT", "NOCOMPRESS",
+"NONE", "NORMALIZE", "NORMALIZED", "NOT", "NOTHING", "NOTIFY", "NOTNULL", "NOWAIT", "NULL", "NULLIF",
+"NULLS", "NUMBER", "NUMERIC", "OBJECT", "OF", "OFF", "OFFLINE", "OFFSET", "OIDS", "OLD", "ON",
+"ONLINE", "ONLY", "OPEN", "OPERATOR", "OPTION", "OPTIONS", "OR", "ORA", "ORDER", "ORDINALITY",
+"OTHERS", "OUT", "OUTER", "OVER", "OVERLAPS", "OVERLAY", "OVERRIDING", "OWNED", "OWNER", "PACKAGE",
+"PAGES", "PARALLEL", "PARSER", "PARTIAL", "PARTITION", "PASSING", "PASSWORD", "PAUSE", "PCTFREE",
+"PLACING", "PLANS", "PLS_INTEGER", "POLICY", "POSITION", "PRAGMA", "PRECEDING", "PRECISION",
+"PREPARE", "PREPARED", "PRIMARY", "PRINT", "PRIOR", "PRIVILEGES", "PROCEDURAL", "PROCEDURE",
+"PROGRAM", "PROMPT", "PUBLIC", "PUBLICATION", "PUT_LINE", "QUIT", "QUOTE", "RAISE", "RANGE", "RAW",
+"READ", "REAL", "REASSIGN", "RECHECK", "RECORD", "RECOVER", "RECURSIVE", "REF", "REFERENCES",
+"REFRESH", "REINDEX", "RELATIVE", "RELEASE", "REMARK", "RENAME", "REPEATABLE", "REPFOOTER",
+"REPHEADER", "REPLACE", "REPLICA", "RESET", "RESOURCE", "RESTART", "RESTRICT", "RETURN", "RETURNING",
+"RETURNS", "REVERSE", "REVOKE", "RIGHT", "ROLE", "ROLLBACK", "ROLLUP", "ROUTINE", "ROUTINES", "ROW",
+"ROWID", "ROWNUM", "ROWS", "RULE", "RUN", "SAVE", "SAVEPOINT", "SCHEMA", "SCHEMAS", "SCROLL",
+"SEARCH", "SECOND", "SECURITY", "SELECT", "SEPARATE", "SEQUENCE", "SEQUENCES", "SERIALIZABLE",
+"SERVER", "SERVEROUTPUT", "SESSION", "SESSION_USER", "SET", "SETS", "SHARE", "SHOW", "SIMILAR",
+"SIMPLE", "SIZE", "SKIP", "SMALLINT", "SNAPSHOT", "SOME", "SPOOL", "SQL", "STABLE", "STANDALONE",
+"START", "STATEMENT", "STATISTICS", "STDIN", "STDOUT", "STORAGE", "STORE", "STRICT", "STRIP",
+"SUBSCRIPTION", "SUBSTRING", "SUBTYPE", "SUCCESSFUL", "SYMMETRIC", "SYNONYM", "SYSDATE", "SYSID",
+"SYSTEM", "TABLE", "TABLES", "TABLESAMPLE", "TABLESPACE", "TEMP", "TEMPLATE", "TEMPORARY", "TEXT",
+"THEN", "TIES", "TIME", "TIMESTAMP", "TIMING", "TO", "TOP", "TRAILING", "TRANSACTION", "TRANSFORM",
+"TREAT", "TRIGGER", "TRIGGERS", "TRIM", "TRIMSPOOL", "TRUE", "TRUNCATE", "TRUSTED", "TTITLE", "TYPE",
+"TYPES", "UID", "UNBOUNDED", "UNCOMMITTED", "UNDEFINE", "UNENCRYPTED", "UNION", "UNIQUE", "UNKNOWN",
+"UNLIMITED", "UNLISTEN", "UNLOGGED", "UNTIL", "UPDATE", "USE", "USER", "USING", "VACUUM", "VALID",
+"VALIDATE", "VALIDATOR", "VALUE", "VALUES", "VARCHAR", "VARCHAR2", "VARIABLE", "VARIADIC", "VARIANCE",
+"VARRAY", "VARYING", "VERBOSE", "VERSION", "VIEW", "VIEWS", "VOLATILE", "WHEN", "WHENEVER", "WHENEVER OSERROR", "WHENEVER SQLERROR", "WHERE", "WHILE", "WHITESPACE", "WINDOW", "WITH", "WITHIN", "WITHOUT",
+"WORK", "WRAPPER", "WRITE", "XML", "XMLATTRIBUTES", "XMLCONCAT", "XMLELEMENT", "XMLEXISTS",
+"XMLFOREST", "XMLNAMESPACES", "XMLPARSE", "XMLPI", "XMLROOT", "XMLSERIALIZE", "YEAR", "YES", "ZONE"];
+const keywords = new Set([...set1, ...set2]);
+const el = id => document.getElementById(id);
+const fields = ['src','out','reply','result'];
+const number = n => n.toLocaleString('fi-FI');
+const count = (n,one,many) => number(n)+' '+(n === 1 ? one : many);
+el('keyInfo').textContent = keywords.size+' avainsanamerkintää kahdesta listasta. Modest Automation Technologies Oy · Your schema is none of our business.';
+
+// Match whole words in both directions. Keep punctuation and whitespace untouched.
+// Include non-ASCII letters, combining marks, and embedded Oracle $ and #.
+const word = /[\p{L}\p{M}\p{N}_][\p{L}\p{M}\p{N}_$#]*/gu;
+const isName = /[\p{L}_]/u;
+const literalPrefix = /^(?:nq?|q)$/i;
+const isNumeric = /^(?:[0-9]+(?:[eE][0-9]+)?[dfDF]?|[0-9]+)$/;
+function keep(token,offset,text) {
+  return !isName.test(token) || isNumeric.test(token) || keywords.has(token.toUpperCase()) ||
+    (literalPrefix.test(token) && text[offset+token.length] === "'") ||
+    (/^(?:OSERROR|SQLERROR)$/i.test(token) && /\bWHENEVER[ \t]+$/i.test(text.slice(Math.max(0,offset-100),offset))) ||
+    (/^ARCHIVE$/i.test(token) && /^[ \t]+LOG\b/i.test(text.slice(offset+7,offset+107)));
+}
+const bytes = new Uint8Array(1024);
+let cursor = bytes.length;
+function randomAlias(blocked) {
+  for (;;) {
+    let candidate = '';
+    while (candidate.length < 6) {
+      if (cursor === bytes.length) { crypto.getRandomValues(bytes); cursor = 0; }
+      const b = bytes[cursor++];
+      if (b < 234) candidate += String.fromCharCode(97+b%26);
+    }
+    if (!blocked.has(candidate.toUpperCase())) return candidate;
+  }
+}
+function emptyMap() {return {forward:new Map(),reverse:new Map(),reserved:new Set(keywords)};}
+let names = emptyMap();
+// Match an AI's case changes without cascading replacements into other words.
+function unmask(text,table) {
+  let matches=0, changedCase=0;
+  const output = text.replace(word, token => {
+    const original = table.reverse.get(token.toLowerCase());
+    if (original === undefined) return token;
+    matches++;
+    if (token !== token.toLowerCase()) changedCase++;
+    return original;
+  });
+  return {output,matches,changedCase};
+}
+function transform(text) {
+  // Stage all changes. The previous map survives a failed check.
+  const table = {forward:new Map(names.forward),reverse:new Map(names.reverse),reserved:new Set(names.reserved)};
+  for (const [token] of text.matchAll(word)) {
+    if (table.reverse.has(token.toLowerCase())) {
+      throw new Error('Syöte sisältää aiemman peitenimen. Tarkista syöte tai aloita erillinen työ uudessa välilehdessä.');
+    }
+    table.reserved.add(token.toUpperCase());
+  }
+  const output = text.replace(word, (token,offset) => {
+    if (keep(token,offset,text)) return token;
+    // Keep distinct original spellings reversible, including quoted names.
+    if (!table.forward.has(token)) {
+      const alias=randomAlias(table.reserved);
+      table.reserved.add(alias.toUpperCase());
+      table.forward.set(token,alias);
+      table.reverse.set(alias,token);
+    }
+    return table.forward.get(token);
+  });
+  if (unmask(output,table).output !== text) throw new Error('Palautustarkistus epäonnistui. Tulosta ei kopioitu.');
+  names=table;
+  return output;
+}
+let timer;
+function notify(msg) {
+  clearTimeout(timer);
+  el('toast').textContent=msg;
+  if(msg) timer=setTimeout(()=>{el('toast').textContent='';},4400);
+}
+function status(id,msg,style='') {
+  const box=el(id+'State');
+  box.textContent=msg;
+  box.className='state '+style;
+}
+function update(id) {
+  const field=el(id), value=field.value;
+  const n=value ? value.split('\n').length : 0;
+  el(id+'Stats').textContent=count(n,'rivi','riviä')+' · '+count(value.length,'merkki','merkkiä');
+  const lines=field.previousElementSibling;
+  if (lines.dataset.rows!==String(n)) {
+    lines.textContent=Array.from({length:Math.max(n,1)},(_,i)=>i+1).join('\n');
+    lines.dataset.rows=n;
+  }
+  lines.scrollTop=field.scrollTop;
+  if (id==='out'||id==='result') el(id==='out'?'copyOut':'copyResult').disabled=!value;
+  el('example').disabled=fields.some(key=>el(key).value.length>0)||names.forward.size>0;
+}
+function put(id,value) {
+  const field=el(id);
+  field.value=value;
+  field.scrollTop=field.scrollLeft=0;
+  update(id);
+}
+function mapSize() {
+  return count(names.forward.size,'nimi','nimeä');
+}
+function invalidate(id) {
+  if(id==='src') {
+    put('out','');
+    status('out',names.forward.size?'Nimikartassa '+mapSize():'Ei vielä nimikarttaa');
+  } else {
+    put('result','');
+    status('result','Odottaa palautusta');
+  }
+}
+function mask() {
+  const text=el('src').value;
+  if (!text.trim()) {el('src').focus();notify('Liitä ensin alkuperäinen SQL.');return false;}
+  try {
+    const output=transform(text);
+    put('out',output);
+    status('out',output===text?'Ei korvattavia nimiä':'✓ Palautus tarkistettu · '+mapSize(),output===text?'warn':'ok');
+    notify('');
+    return true;
+  } catch(e) {
+    invalidate('src');
+    notify(e instanceof Error && e.constructor===Error ? e.message : 'Obfuskointi epäonnistui. Tarkista selaimen JavaScript-tuki.');
+    return false;
+  }
+}
+function restore() {
+  const text=el('reply').value;
+  if (!text.trim()) {el('reply').focus();notify('Liitä ensin obfuskoitu palaute.');return;}
+  if (!names.forward.size) {notify('Nimikartta on tyhjä. Obfuskoi ensin alkuperäinen SQL tässä välilehdessä.');return;}
+  const {output,matches,changedCase}=unmask(text,names);
+  put('result',output);
+  status('result',matches?'✓ '+count(matches,'korvaus','korvausta'):'Ei tunnettuja peitenimiä',matches?'ok':'warn');
+  notify(changedCase?'Myös kirjainkooltaan muutetut peitenimet palautettiin.':'');
+}
+async function copy(id) {
+  const field=el(id), text=field.value;
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    field.focus();field.select();
+    let copied=false;
+    try{copied=document.execCommand('copy');}catch{}
+    if(!copied){notify('Teksti on valittu. Kopioi painamalla Ctrl + C tai ⌘ + C.');return;}
+  }
+  notify(id==='out'?'Obfuskoitu SQL kopioitu.':'Palautettu SQL kopioitu.');
+}
+function reset() {
+  names=emptyMap();
+  for(const id of fields) put(id,'');
+  invalidate('src');invalidate('reply');
+  notify('');
+}
+for(const id of fields) {
+  const field=el(id);
+  field.addEventListener('scroll',()=>{field.previousElementSibling.scrollTop=field.scrollTop;});
+  if(field.readOnly) continue;
+  field.addEventListener('input',()=>{update(id);invalidate(id);notify('');});
+  field.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!e.isComposing){
+      e.preventDefault();if(id==='src') mask();else restore();
+    }
+  });
+}
+el('mask').onclick=mask;
+el('restore').onclick=restore;
+el('copyOut').onclick=()=>copy('out');
+el('copyResult').onclick=()=>copy('result');
+el('licenseBtn').onclick=()=>el('license').showModal();
+el('helpBtn').onclick=()=>el('guide').showModal();
+el('clear').onclick=()=>{
+  if (!el('example').disabled) {el('src').focus();return;}
+  el('confirm').showModal();
+};
+el('cancel').onclick=()=>el('confirm').close();
+el('erase').onclick=()=>{el('confirm').close();reset();el('src').focus();};
+el('example').onclick=()=>{
+  put('src','ALTER TABLE kirjasto.lainat\n  ENABLE CONSTRAINT lainat_fk;');
+  if (mask()) {
+    put('reply',el('out').value.replace('ENABLE CONSTRAINT','ENABLE NOVALIDATE CONSTRAINT'));
+    restore();
+    notify('Esimerkissä AI lisäsi sanan NOVALIDATE. Tyhjennä kentät ennen omaa työtä.');
+  }
+};
+// Do not retain form state across reloads or browser history traversal.
+window.addEventListener('pagehide',reset);
+window.addEventListener('pageshow',e=>{if(e.persisted) reset();});
+reset();
+})();
+
+</script>
+</body>
+</html>
